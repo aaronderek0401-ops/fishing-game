@@ -1,0 +1,153 @@
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+// OLED显示屏参数
+#define SCREEN_WIDTH 128  // OLED显示屏宽度，单位：像素
+#define SCREEN_HEIGHT 64  // OLED显示屏高度，单位：像素
+#define OLED_RESET    -1  // Reset pin # (or -1 if sharing Arduino reset pin)
+
+// 创建SSD1306显示对象，连接I2C (SDA, SCL pins)
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
+
+// 自定义I2C引脚
+#define SDA_PIN 6
+#define SCL_PIN 5
+
+// 电压检测引脚
+#define VOLTAGE_PIN 1  // 使用A0引脚检测电压
+#define VOLTAGE_SAMPLES 10  // 采样次数，用于平滑电压读数
+
+void setup() {
+  Serial.begin(115200);
+  
+  // 初始化电压检测引脚
+  pinMode(VOLTAGE_PIN, INPUT);
+  
+  // 初始化I2C，使用自定义引脚
+  Wire.begin(SDA_PIN, SCL_PIN);
+  
+  // SSD1306_SWITCHCAPVCC = 从3.3V或Vcc引脚产生显示电压
+  if(!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) { // I2C地址通常是0x3C
+    Serial.println(F("SSD1306 allocation failed"));
+    for(;;); // 无限循环，不继续执行
+  }
+
+  // 清除缓冲区
+  display.clearDisplay();
+  
+  // 设置文本参数
+  display.setTextSize(1);      // 正常1:1像素比例
+  display.setTextColor(SSD1306_WHITE); // 画白色文字
+  display.setCursor(0,0);      // 从左上角开始
+
+  // 显示文本
+  display.println(F("Hello, World!"));
+  display.println(F("OLED Display"));
+  display.println(F("Working!"));
+  
+  // 显示缓冲区内容到屏幕
+  display.display();
+  
+  Serial.println("OLED initialized successfully!");
+
+  delay(1000);
+
+}
+
+// 读取电压值的函数
+float readVoltage() {
+  long sum = 0;
+  // 多次采样取平均值，减少噪声
+  for(int i = 0; i < VOLTAGE_SAMPLES; i++) {
+    sum += analogRead(VOLTAGE_PIN);
+    delay(2);
+  }
+  float average = (float)sum / VOLTAGE_SAMPLES;
+  
+  // 将ADC值转换为电压值
+  // 假设使用3.3V参考电压，12位ADC (ESP32) 或 10位ADC (Arduino)
+  #ifdef ESP32
+    float voltage = (average * 3.3) / 4095.0;  // ESP32: 12位ADC
+  #else
+    float voltage = (average * 5.0) / 1023.0;  // Arduino: 10位ADC, 5V参考
+  #endif
+  
+  return voltage;
+}
+
+void loop() {
+  // 读取电压值
+  float voltage = readVoltage();
+  
+  // 清除屏幕
+  display.clearDisplay();
+  
+  // 计算圆的半径（根据电压值）
+  // 电压范围：0V到最大参考电压
+    float maxVoltage = 1.6;
+  
+  
+  // 限制电压在有效范围内
+  float constrainedVoltage = constrain(voltage, 0, maxVoltage);
+  
+  // 将电压映射到圆的半径 (5到25像素)
+  int radius = map(constrainedVoltage * 100, 0, maxVoltage * 100, 5, 50);
+  
+  // 计算屏幕中心位置
+  int centerX = SCREEN_WIDTH / 2;
+  int centerY = SCREEN_HEIGHT / 2;
+  
+  // 显示标题（小字体）
+  // display.setTextSize(1);
+  // display.setTextColor(SSD1306_WHITE);
+  // display.setCursor(20, 0);
+  // display.println(F("Voltage Circle"));
+  
+  // 在中央画圆
+  display.drawCircle(centerX, centerY, radius, SSD1306_WHITE);
+  // 可选：填充圆形（实心圆）
+  display.fillCircle(centerX, centerY, radius, SSD1306_WHITE);
+  
+  // 在圆的中心显示电压值
+  // display.setTextSize(1);
+  // display.setTextColor(SSD1306_BLACK); // 黑色字体在白色圆内可见
+  
+  // 计算文本居中位置
+  // String voltageStr = String(voltage, 1) + "V";
+  // int textWidth = voltageStr.length() * 6; // 估算文本宽度
+  // int textX = centerX - textWidth / 2;
+  // int textY = centerY - 4; // 垂直居中
+  
+  // display.setCursor(textX, textY);
+  // display.println(voltageStr);
+  
+  // 在屏幕下方显示详细信息
+  // display.setTextSize(1);
+  // display.setTextColor(SSD1306_WHITE);
+  
+  // 显示电压值（详细）
+  // display.setCursor(0, SCREEN_HEIGHT - 16);
+  // display.print(F("V: "));
+  // display.print(voltage, 3);
+  // display.print(F(" R: "));
+  // display.println(radius);
+  
+  // 显示ADC值
+  // display.setCursor(0, SCREEN_HEIGHT - 8);
+  // display.print(F("ADC: "));
+  // display.println(analogRead(VOLTAGE_PIN));
+  
+  // 更新显示
+  display.display();
+  
+  // 串口输出电压值
+  Serial.print("Voltage: ");
+  Serial.print(voltage, 3);
+  Serial.print("V, Radius: ");
+  Serial.print(radius);
+  Serial.print(", ADC: ");
+  Serial.println(analogRead(VOLTAGE_PIN));
+  
+  delay(100); // 更快的更新频率，让圆形变化更流畅
+}
