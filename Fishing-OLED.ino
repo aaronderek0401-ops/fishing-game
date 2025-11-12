@@ -91,8 +91,12 @@ void loop() {
   // 限制电压在有效范围内
   float constrainedVoltage = constrain(voltage, 0, maxVoltage);
   
-  // 将电压映射到圆的半径 (5到25像素)
-  int radius = map(constrainedVoltage * 100, 0, maxVoltage * 100, 5, 50);
+  // 将电压映射到圆的半径 (5到30像素)
+  // int radius = map(constrainedVoltage * 100, 0, maxVoltage * 100, 5, 30);
+
+  //电压映射到坐标
+  int x_square = map(constrainedVoltage * 100, 0, maxVoltage * 100, 0, 128);
+  int side = 10; // 方块边长（像素），原先为 radius
   
   // 计算屏幕中心位置
   int centerX = SCREEN_WIDTH / 2;
@@ -105,9 +109,17 @@ void loop() {
   // display.println(F("Voltage Circle"));
   
   // 在中央画圆
-  display.drawCircle(centerX, centerY, radius, SSD1306_WHITE);
+  // display.drawCircle(centerX, centerY, radius, SSD1306_WHITE);
   // 可选：填充圆形（实心圆）
-  display.fillCircle(centerX, centerY, radius, SSD1306_WHITE);
+  // display.fillCircle(centerX, centerY, radius, SSD1306_WHITE);
+
+  // 方块（以 x_square, centerY 为中心绘制正方形）
+  // 计算方块左上角位置，确保不超出屏幕边界
+  int half = side / 2;
+  int rect_x = constrain(x_square - half, 0, SCREEN_WIDTH - side);
+  int rect_y = constrain(centerY - half, 0, SCREEN_HEIGHT - side);
+  display.drawRect(rect_x, rect_y, side, side, SSD1306_WHITE);
+
   
   // 在圆的中心显示电压值
   // display.setTextSize(1);
@@ -144,8 +156,8 @@ void loop() {
   // 串口输出电压值
   Serial.print("Voltage: ");
   Serial.print(voltage, 3);
-  Serial.print("V, Radius: ");
-  Serial.print(radius);
+  Serial.print("V, Size: ");
+  Serial.print(side);
   Serial.print(", ADC: ");
   Serial.println(analogRead(VOLTAGE_PIN));
   
