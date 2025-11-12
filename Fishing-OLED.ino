@@ -17,6 +17,14 @@ Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 // 电压检测引脚
 #define VOLTAGE_PIN 1  // 使用A0引脚检测电压
 #define VOLTAGE_SAMPLES 10  // 采样次数，用于平滑电压读数
+// 随机移动设置（全局）
+int x_pos = SCREEN_WIDTH / 2;        // 当前方块中心X坐标
+int moveMax = 5;                     // 每步最多移动像素数（正负）
+unsigned long lastMoveMillis = 0;    // 上次移动时间
+unsigned long moveInterval = 100;    // 移动时间间隔（毫秒）
+
+//游戏机制
+int count_win = 0;
 
 void setup() {
   Serial.begin(115200);
@@ -50,6 +58,9 @@ void setup() {
   display.display();
   
   Serial.println("OLED initialized successfully!");
+
+  // 用模拟噪声为随机数发生器播种（更好的初始随机性）
+  randomSeed(analogRead(VOLTAGE_PIN));
 
   delay(1000);
 
@@ -94,13 +105,28 @@ void loop() {
   // 将电压映射到圆的半径 (5到30像素)
   // int radius = map(constrainedVoltage * 100, 0, maxVoltage * 100, 5, 30);
 
-  //电压映射到坐标
+  // 方块尺寸
+  int side_fish = 5;
+  int side = 10; // 方块边长（像素）
+
   int x_square = map(constrainedVoltage * 100, 0, maxVoltage * 100, 0, 128);
-  int side = 10; // 方块边长（像素），原先为 radius
-  
+
+
   // 计算屏幕中心位置
   int centerX = SCREEN_WIDTH / 2;
   int centerY = SCREEN_HEIGHT / 2;
+
+  // 更新方块 X 位置：随机左右移动
+    if (millis() - lastMoveMillis >= moveInterval) {
+      int delta = random(0, moveMax + 1); // 包含 moveMax
+      int derection = random(0, 2) * 2 - 1; // 随机方向：-1 或 +1
+      delta *= derection;
+      x_pos += delta;
+      int half = side / 2;
+      x_pos = constrain(x_pos, half, SCREEN_WIDTH - half);
+      lastMoveMillis = millis();
+    }
+  
   
   // 显示标题（小字体）
   // display.setTextSize(1);
@@ -113,12 +139,19 @@ void loop() {
   // 可选：填充圆形（实心圆）
   // display.fillCircle(centerX, centerY, radius, SSD1306_WHITE);
 
-  // 方块（以 x_square, centerY 为中心绘制正方形）
+  // 方块（以 x_pos, centerY 为中心绘制正方形）
   // 计算方块左上角位置，确保不超出屏幕边界
   int half = side / 2;
-  int rect_x = constrain(x_square - half, 0, SCREEN_WIDTH - side);
+  int rect_x = constrain(x_pos - half, 0, SCREEN_WIDTH - side * 2);
   int rect_y = constrain(centerY - half, 0, SCREEN_HEIGHT - side);
-  display.drawRect(rect_x, rect_y, side, side, SSD1306_WHITE);
+  display.drawRect(rect_x, rect_y, side * 2, side, SSD1306_WHITE);
+
+   // 计算鱼方块左上角位置，确保不超出屏幕边界
+  int half_fish = side_fish / 2;
+  int rect_x_fish = constrain(x_square - half_fish, 0, SCREEN_WIDTH - side_fish);
+  int rect_y_fish = constrain(centerY - half_fish, 0, SCREEN_HEIGHT - side_fish);
+  display.drawRect(rect_x_fish, rect_y_fish, side_fish, side_fish, SSD1306_WHITE);
+  display.fillRect(rect_x_fish, rect_y_fish, side_fish, side_fish, SSD1306_WHITE);
 
   
   // 在圆的中心显示电压值
