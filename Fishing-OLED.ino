@@ -25,6 +25,7 @@ unsigned long moveInterval = 100;    // 移动时间间隔（毫秒）
 
 //游戏机制
 int count_win = 0;
+bool fishCaught = false; // 标记鱼是否已被计数，防止持续重叠时重复增加
 
 void setup() {
   Serial.begin(115200);
@@ -153,6 +154,67 @@ void loop() {
   display.drawRect(rect_x_fish, rect_y_fish, side_fish, side_fish, SSD1306_WHITE);
   display.fillRect(rect_x_fish, rect_y_fish, side_fish, side_fish, SSD1306_WHITE);
 
+  // 判断小方块（鱼）是否完全在大方块（玩家）内：包含检测
+  int playerW = side * 2;
+  int playerH = side;
+  int fishW = side_fish;
+  int fishH = side_fish;
+
+  bool contains = (rect_x <= rect_x_fish) && (rect_x + playerW >= rect_x_fish + fishW)
+               && (rect_y <= rect_y_fish) && (rect_y + playerH >= rect_y_fish + fishH);
+
+  if (contains) {
+    count_win = count_win + 1;
+    fishCaught = true;
+  } else if (!contains) {
+    // 当鱼离开玩家方块时重置标志，允许下一次计数
+    count_win = count_win - 2;
+    fishCaught = false;
+  }
+
+  // 达到 10 次后显示 FISH! 并开始下一轮
+  if (count_win >= 10) {
+    display.clearDisplay();
+    display.setTextSize(2);
+    display.setTextColor(SSD1306_WHITE);
+    // 近似居中显示（每字符宽度约 12 像素，5 个字符）
+    int textW = 12 * 5;
+    int textH = 16; // 近似文本高度
+    int tx = centerX - textW / 2;
+    int ty = centerY - textH / 2;
+    display.setCursor(tx, ty);
+    display.println(F("FISH!"));
+    display.display();
+    delay(3000);
+
+    // 重置状态，开始下一轮
+    count_win = 0;
+    fishCaught = false;
+    x_pos = SCREEN_WIDTH / 2;
+    display.clearDisplay();
+  } else if (count_win <= -20){
+    display.clearDisplay();
+    display.setTextSize(2);
+    display.setTextColor(SSD1306_WHITE);
+    // 近似居中显示（每字符宽度约 12 像素，5 个字符）
+    int textW = 12 * 5;
+    int textH = 16; // 近似文本高度
+    int tx = centerX - textW / 2;
+    int ty = centerY - textH / 2;
+    display.setCursor(tx, ty);
+    display.println(F("FAIL!"));
+    display.display();
+    delay(3000);
+
+    // 重置状态，开始下一轮
+    count_win = 0;
+    fishCaught = false;
+    x_pos = SCREEN_WIDTH / 2;
+    display.clearDisplay();
+  }
+  
+  
+
   
   // 在圆的中心显示电压值
   // display.setTextSize(1);
@@ -168,9 +230,14 @@ void loop() {
   // display.println(voltageStr);
   
   // 在屏幕下方显示详细信息
-  // display.setTextSize(1);
-  // display.setTextColor(SSD1306_WHITE);
-  
+  display.setTextSize(1);
+  display.setTextColor(SSD1306_WHITE);
+
+  // 显示ADC值
+  display.setCursor(0, SCREEN_HEIGHT - 8);
+  display.print(F("count_win: "));
+  display.println(count_win);
+
   // 显示电压值（详细）
   // display.setCursor(0, SCREEN_HEIGHT - 16);
   // display.print(F("V: "));
